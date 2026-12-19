@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile, daily schedule configuration, credits, premium plan state, mission statement, and permanent Telegram linkage.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 600 },
+        "plan": { "type": "string", "enum": ["free", "premium"] },
+        "dailyCredits": { "type": "number" },
+        "weeklyCredits": { "type": "number" },
+        "lastDailyResetDate": { "type": "string", "maxLength": 16, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "lastWeeklyResetWeek": { "type": "string", "maxLength": 16 },
+        "matrixStartTime": { "type": "string", "maxLength": 8, "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+        "dayRecapTime": { "type": "string", "maxLength": 8, "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+        "telegramLinkCode": { "type": "string", "maxLength": 16 },
+        "telegramChatId": { "type": "string", "maxLength": 64 },
+        "telegramUsername": { "type": "string", "maxLength": 80 },
+        "telegramLinkedAt": { "type": "string", "maxLength": 64 },
+        "habitsSeeded": { "type": "boolean" },
+        "premiumCode": { "type": "string", "maxLength": 64 },
+        "missionLegacy": { "type": "string", "maxLength": 2000 },
+        "missionValues": { "type": "string", "maxLength": 2000 },
+        "missionObjective": { "type": "string", "maxLength": 2000 },
+        "missionFullText": { "type": "string", "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "plan", "dailyCredits", "weeklyCredits", "lastDailyResetDate", "lastWeeklyResetWeek", "matrixStartTime", "dayRecapTime", "habitsSeeded", "createdAt", "updatedAt"]
+    },
+    "MatrixTask": {
+      "title": "MatrixTask",
+      "description": "An activity inside the user's Eisenhower Matrix.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 280 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "quadrant": { "type": "number", "enum": [1, 2, 3, 4] },
+        "completed": { "type": "boolean" },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "frequency": { "type": "string", "enum": ["once", "frequent", "pending"] },
+        "order": { "type": "number" },
+        "exportedToMicrosoft": { "type": "boolean" },
+        "microsoftTaskId": { "type": "string", "maxLength": 256 },
+        "source": { "type": "string", "enum": ["manual", "ai", "image", "voice", "telegram"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "quadrant", "completed", "date", "frequency", "order", "exportedToMicrosoft", "source", "createdAt", "updatedAt"]
+    },
+    "Habit": {
+      "title": "Habit",
+      "description": "A user habit (12 preloaded base habits or custom/community habits).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 500 },
+        "dimension": { "type": "string", "enum": ["Físico", "Mental", "Espiritual", "Social"] },
+        "activity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "module": { "type": "string", "enum": ["paradigms", "circle", "mission", "emotional_bank", "simple"] },
+        "isBaseHabit": { "type": "boolean" },
+        "order": { "type": "number" },
+        "periodicity": { "type": "string", "enum": ["daily", "weekdays", "weekends", "weekly", "custom"] },
+        "customDays": { "type": "array" },
+        "dailyTarget": { "type": "number" },
+        "paused": { "type": "boolean" },
+        "guideQuestion": { "type": "string", "maxLength": 400 },
+        "guideExample": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "description", "dimension", "activity", "module", "isBaseHabit", "order", "periodicity", "customDays", "dailyTarget", "paused", "createdAt", "updatedAt"]
+    },
+    "HabitLog": {
+      "title": "HabitLog",
+      "description": "Daily habit completion entry with notes and optional structured fields for complex habits.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "habitId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "habitName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "dimension": { "type": "string", "enum": ["Físico", "Mental", "Espiritual", "Social"] },
+        "activity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "count": { "type": "number" },
+        "note": { "type": "string", "maxLength": 1500 },
+        "module": { "type": "string", "enum": ["paradigms", "circle", "mission", "emotional_bank", "simple"] },
+        "topic": { "type": "string", "maxLength": 120 },
+        "paradigmKind": { "type": "string", "maxLength": 32 },
+        "beforeBelief": { "type": "string", "maxLength": 600 },
+        "nowBelief": { "type": "string", "maxLength": 600 },
+        "story": { "type": "string", "maxLength": 800 },
+        "situation": { "type": "string", "maxLength": 600 },
+        "circleType": { "type": "string", "maxLength": 32 },
+        "circleAction": { "type": "string", "maxLength": 600 },
+        "depositType": { "type": "string", "maxLength": 32 },
+        "depositPerson": { "type": "string", "maxLength": 140 },
+        "source": { "type": "string", "enum": ["web", "chat", "telegram"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "habitId", "habitName", "dimension", "activity", "date", "count", "note", "module", "source", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Persisted assistant conversation message for contextual continuity across sessions.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "mediaType": { "type": "string", "enum": ["text", "audio", "image", "video"] },
+        "source": { "type": "string", "enum": ["web", "telegram"] },
+        "cardType": { "type": "string", "maxLength": 40 },
+        "cardTitle": { "type": "string", "maxLength": 200 },
+        "cardSummary": { "type": "string", "maxLength": 1200 },
+        "cardConfirmed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "text", "mediaType", "source", "createdAt"]
+    },
+    "CommunityHabit": {
+      "title": "CommunityHabit",
+      "description": "Habit shared with the Mi día efectivo community, publicly or anonymously.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorDisplayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "isAnonymous": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "dimension": { "type": "string", "enum": ["Físico", "Mental", "Espiritual", "Social"] },
+        "activity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "recommendedFrequency": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "periodicity": { "type": "string", "enum": ["daily", "weekdays", "weekends", "weekly", "custom"] },
+        "dailyTarget": { "type": "number" },
+        "successStory": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "adoptionsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorDisplayName", "isAnonymous", "visibility", "name", "description", "dimension", "activity", "recommendedFrequency", "periodicity", "dailyTarget", "successStory", "adoptionsCount", "createdAt", "updatedAt"]
+    },
+    "PaymentReceipt": {
+      "title": "PaymentReceipt",
+      "description": "Manual bank transfer receipt submitted for Premium activation and reviewed in the Admin panel.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "amountMxn": { "type": "number" },
+        "concept": { "type": "string", "maxLength": 300 },
+        "receiptImageData": { "type": "string", "minLength": 10, "maxLength": 450000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 500 },
+        "generatedAccessCode": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userEmail", "userName", "amountMxn", "concept", "receiptImageData", "status", "createdAt", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registry of additional administrators verified by UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 }
+      },
+      "required": ["uid", "email"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile, settings, credits, mission, and Telegram link."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/MatrixTask" },
+      "description": "Eisenhower Matrix tasks scoped to the owning user."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/Habit" },
+      "description": "Preloaded and custom habits scoped to the owning user."
+    },
+    "/users/{userId}/habitLogs/{logId}": {
+      "schema": { "$ref": "#/entities/HabitLog" },
+      "description": "Daily completion history and complex habit entries scoped to the owning user."
+    },
+    "/users/{userId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Assistant chat messages persisted for the owning user."
+    },
+    "/communityHabits/{communityHabitId}": {
+      "schema": { "$ref": "#/entities/CommunityHabit" },
+      "description": "Habits shared with the community (public or anonymous, no PII)."
+    },
+    "/paymentReceipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/PaymentReceipt" },
+      "description": "Manual transfer payment receipts reviewed by the admin."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Trusted admin UID registry."
+    }
+  }
+}

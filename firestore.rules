@@ -1,0 +1,496 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== PRIMITIVES ====================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email is string;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email_verified == true && (
+        request.auth.token.email.lower() == 'fer875nandosm@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isClockTime(val) {
+      return val is string && val.size() == 5 && val.matches('^[0-2][0-9]:[0-5][0-9]$');
+    }
+
+    // ==================== ENTITY VALIDATION BLUEPRINTS ====================
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'email', 'displayName', 'plan', 'dailyCredits', 'weeklyCredits',
+        'lastDailyResetDate', 'lastWeeklyResetWeek', 'matrixStartTime', 'dayRecapTime',
+        'habitsSeeded', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'email', 'displayName', 'photoURL', 'plan', 'dailyCredits', 'weeklyCredits',
+        'lastDailyResetDate', 'lastWeeklyResetWeek', 'matrixStartTime', 'dayRecapTime',
+        'telegramLinkCode', 'telegramChatId', 'telegramUsername', 'telegramLinkedAt',
+        'habitsSeeded', 'premiumCode', 'missionLegacy', 'missionValues', 'missionObjective',
+        'missionFullText', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+      isOptionalString(data, 'photoURL', 600) &&
+      (data.plan == 'free' || data.plan == 'premium') &&
+      data.dailyCredits is number && data.dailyCredits >= 0 && data.dailyCredits <= 500 &&
+      data.weeklyCredits is number && data.weeklyCredits >= 0 && data.weeklyCredits <= 2000 &&
+      isIsoDate(data.lastDailyResetDate) &&
+      data.lastWeeklyResetWeek is string && data.lastWeeklyResetWeek.size() >= 4 && data.lastWeeklyResetWeek.size() <= 16 &&
+      isClockTime(data.matrixStartTime) &&
+      isClockTime(data.dayRecapTime) &&
+      isOptionalString(data, 'telegramLinkCode', 16) &&
+      isOptionalString(data, 'telegramChatId', 64) &&
+      isOptionalString(data, 'telegramUsername', 80) &&
+      isOptionalString(data, 'telegramLinkedAt', 64) &&
+      data.habitsSeeded is bool &&
+      isOptionalString(data, 'premiumCode', 64) &&
+      isOptionalString(data, 'missionLegacy', 2000) &&
+      isOptionalString(data, 'missionValues', 2000) &&
+      isOptionalString(data, 'missionObjective', 2000) &&
+      isOptionalString(data, 'missionFullText', 4000) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidMatrixTask(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'title', 'quadrant', 'completed', 'date',
+        'frequency', 'order', 'exportedToMicrosoft', 'source', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'title', 'notes', 'quadrant', 'completed', 'date',
+        'frequency', 'order', 'exportedToMicrosoft', 'microsoftTaskId', 'source', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == userId &&
+      data.ownerId == request.auth.uid &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 280 &&
+      isOptionalString(data, 'notes', 1000) &&
+      data.quadrant is number && (data.quadrant == 1 || data.quadrant == 2 || data.quadrant == 3 || data.quadrant == 4) &&
+      data.completed is bool &&
+      isIsoDate(data.date) &&
+      (data.frequency == 'once' || data.frequency == 'frequent' || data.frequency == 'pending') &&
+      data.order is number && data.order >= 0 && data.order <= 100000 &&
+      data.exportedToMicrosoft is bool &&
+      isOptionalString(data, 'microsoftTaskId', 256) &&
+      (data.source == 'manual' || data.source == 'ai' || data.source == 'image' || data.source == 'voice' || data.source == 'telegram') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidHabit(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'description', 'dimension', 'activity', 'module',
+        'isBaseHabit', 'order', 'periodicity', 'customDays', 'dailyTarget', 'paused',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'name', 'description', 'dimension', 'activity', 'module',
+        'isBaseHabit', 'order', 'periodicity', 'customDays', 'dailyTarget', 'paused',
+        'guideQuestion', 'guideExample', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == userId &&
+      data.ownerId == request.auth.uid &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+      data.description is string && data.description.size() <= 500 &&
+      (data.dimension == 'Físico' || data.dimension == 'Mental' || data.dimension == 'Espiritual' || data.dimension == 'Social') &&
+      data.activity is string && data.activity.size() >= 1 && data.activity.size() <= 80 &&
+      (data.module == 'paradigms' || data.module == 'circle' || data.module == 'mission' || data.module == 'emotional_bank' || data.module == 'simple') &&
+      data.isBaseHabit is bool &&
+      data.order is number && data.order >= 0 && data.order <= 10000 &&
+      (data.periodicity == 'daily' || data.periodicity == 'weekdays' || data.periodicity == 'weekends' || data.periodicity == 'weekly' || data.periodicity == 'custom') &&
+      data.customDays is list && data.customDays.size() <= 7 &&
+      (data.customDays.size() == 0 || data.customDays[0] is number) &&
+      data.dailyTarget is number && data.dailyTarget >= 1 && data.dailyTarget <= 30 &&
+      data.paused is bool &&
+      isOptionalString(data, 'guideQuestion', 400) &&
+      isOptionalString(data, 'guideExample', 400) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidHabitLog(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'habitId', 'habitName', 'dimension', 'activity', 'date',
+        'count', 'note', 'module', 'source', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'habitId', 'habitName', 'dimension', 'activity', 'date',
+        'count', 'note', 'module', 'topic', 'paradigmKind', 'beforeBelief',
+        'nowBelief', 'story', 'situation', 'circleType', 'circleAction',
+        'depositType', 'depositPerson', 'source', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == userId &&
+      data.ownerId == request.auth.uid &&
+      isValidId(data.habitId) &&
+      data.habitName is string && data.habitName.size() >= 1 && data.habitName.size() <= 140 &&
+      (data.dimension == 'Físico' || data.dimension == 'Mental' || data.dimension == 'Espiritual' || data.dimension == 'Social') &&
+      data.activity is string && data.activity.size() >= 1 && data.activity.size() <= 80 &&
+      isIsoDate(data.date) &&
+      data.count is number && data.count >= 1 && data.count <= 50 &&
+      data.note is string && data.note.size() <= 1500 &&
+      (data.module == 'paradigms' || data.module == 'circle' || data.module == 'mission' || data.module == 'emotional_bank' || data.module == 'simple') &&
+      isOptionalString(data, 'topic', 120) &&
+      isOptionalString(data, 'paradigmKind', 32) &&
+      isOptionalString(data, 'beforeBelief', 600) &&
+      isOptionalString(data, 'nowBelief', 600) &&
+      isOptionalString(data, 'story', 800) &&
+      isOptionalString(data, 'situation', 600) &&
+      isOptionalString(data, 'circleType', 32) &&
+      isOptionalString(data, 'circleAction', 600) &&
+      isOptionalString(data, 'depositType', 32) &&
+      isOptionalString(data, 'depositPerson', 140) &&
+      (data.source == 'web' || data.source == 'chat' || data.source == 'telegram') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'role', 'text', 'mediaType', 'source', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'role', 'text', 'mediaType', 'source',
+        'cardType', 'cardTitle', 'cardSummary', 'cardConfirmed', 'createdAt'
+      ]) &&
+      data.ownerId == userId &&
+      data.ownerId == request.auth.uid &&
+      (data.role == 'user' || data.role == 'assistant') &&
+      data.text is string && data.text.size() >= 1 && data.text.size() <= 4000 &&
+      (data.mediaType == 'text' || data.mediaType == 'audio' || data.mediaType == 'image' || data.mediaType == 'video') &&
+      (data.source == 'web' || data.source == 'telegram') &&
+      isOptionalString(data, 'cardType', 40) &&
+      isOptionalString(data, 'cardTitle', 200) &&
+      isOptionalString(data, 'cardSummary', 1200) &&
+      (!('cardConfirmed' in data) || data.cardConfirmed is bool) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidCommunityHabit(data) {
+      return data.keys().hasAll([
+        'authorId', 'authorDisplayName', 'isAnonymous', 'visibility',
+        'name', 'description', 'dimension', 'activity',
+        'recommendedFrequency', 'periodicity', 'dailyTarget', 'successStory',
+        'adoptionsCount', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'authorId', 'authorDisplayName', 'isAnonymous', 'visibility',
+        'name', 'description', 'dimension', 'activity',
+        'recommendedFrequency', 'periodicity', 'dailyTarget', 'successStory',
+        'adoptionsCount', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.authorId) &&
+      data.authorDisplayName is string && data.authorDisplayName.size() >= 1 && data.authorDisplayName.size() <= 120 &&
+      data.isAnonymous is bool &&
+      data.visibility == 'public' &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+      data.description is string && data.description.size() >= 1 && data.description.size() <= 500 &&
+      (data.dimension == 'Físico' || data.dimension == 'Mental' || data.dimension == 'Espiritual' || data.dimension == 'Social') &&
+      data.activity is string && data.activity.size() >= 1 && data.activity.size() <= 80 &&
+      data.recommendedFrequency is string && data.recommendedFrequency.size() >= 1 && data.recommendedFrequency.size() <= 120 &&
+      (data.periodicity == 'daily' || data.periodicity == 'weekdays' || data.periodicity == 'weekends' || data.periodicity == 'weekly' || data.periodicity == 'custom') &&
+      data.dailyTarget is number && data.dailyTarget >= 1 && data.dailyTarget <= 30 &&
+      data.successStory is string && data.successStory.size() >= 1 && data.successStory.size() <= 800 &&
+      data.adoptionsCount is number && data.adoptionsCount >= 0 && data.adoptionsCount <= 1000000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentReceipt(data) {
+      return data.keys().hasAll([
+        'userId', 'userEmail', 'userName', 'amountMxn', 'concept',
+        'receiptImageData', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'userEmail', 'userName', 'amountMxn', 'concept',
+        'receiptImageData', 'status', 'adminNote', 'generatedAccessCode',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254 &&
+      data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+      data.amountMxn is number && data.amountMxn >= 1 && data.amountMxn <= 10000 &&
+      data.concept is string && data.concept.size() <= 300 &&
+      data.receiptImageData is string && data.receiptImageData.size() >= 10 && data.receiptImageData.size() <= 450000 &&
+      (data.status == 'pending' || data.status == 'approved' || data.status == 'rejected') &&
+      isOptionalString(data, 'adminNote', 500) &&
+      isOptionalString(data, 'generatedAccessCode', 64) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // ==================== COLLECTION RULES ====================
+
+    // 1. Users (Private Profile, Credits, Schedules, Mission, Telegram Link)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().plan == 'free' &&
+        incoming().dailyCredits == 10 &&
+        incoming().weeklyCredits == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Admin full management (Premium activation, credit grants)
+          isAdmin() ||
+          // Owner Action: Update profile & schedule times
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'matrixStartTime', 'dayRecapTime', 'updatedAt'])) ||
+          // Owner Action: Update mission statement
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['missionLegacy', 'missionValues', 'missionObjective', 'missionFullText', 'updatedAt'])) ||
+          // Owner Action: Consume credits (strictly non-increasing)
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['dailyCredits', 'weeklyCredits', 'updatedAt']) &&
+            incoming().dailyCredits <= existing().dailyCredits &&
+            incoming().weeklyCredits <= existing().weeklyCredits) ||
+          // Owner Action: Daily or Weekly automatic credit recharge (capped by current plan)
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['dailyCredits', 'lastDailyResetDate', 'weeklyCredits', 'lastWeeklyResetWeek', 'updatedAt']) &&
+            incoming().dailyCredits <= (existing().plan == 'premium' ? 80 : 10) &&
+            incoming().weeklyCredits <= (existing().plan == 'premium' ? 400 : 0) &&
+            (incoming().lastDailyResetDate != existing().lastDailyResetDate || incoming().lastWeeklyResetWeek != existing().lastWeeklyResetWeek)) ||
+          // Owner Action: Persistent Telegram link / unlink
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['telegramLinkCode', 'telegramChatId', 'telegramUsername', 'telegramLinkedAt', 'updatedAt'])) ||
+          // Owner Action: Mark base habits seeded
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['habitsSeeded', 'updatedAt']) && incoming().habitsSeeded == true)
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // 1a. Eisenhower Matrix Tasks
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(taskId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(taskId) &&
+          isValidMatrixTask(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(taskId) &&
+          isValidMatrixTask(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId) && (
+            // Action: Edit task details
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'quadrant', 'date', 'frequency', 'updatedAt']) ||
+            // Action: Toggle completion
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+            // Action: Drag-and-drop move quadrant or reorder
+            incoming().diff(existing()).affectedKeys().hasOnly(['quadrant', 'order', 'updatedAt']) ||
+            // Action: Answer frequency question
+            incoming().diff(existing()).affectedKeys().hasOnly(['frequency', 'updatedAt']) ||
+            // Action: Mark exported to Microsoft To Do
+            incoming().diff(existing()).affectedKeys().hasOnly(['exportedToMicrosoft', 'microsoftTaskId', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(taskId) && parentUserExists(userId);
+      }
+
+      // 1b. User Habits (12 preloaded + custom/community)
+      match /habits/{habitId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(habitId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(habitId) &&
+          isValidHabit(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(habitId) &&
+          isValidHabit(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId) && (
+            // Action: Edit habit configuration
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'dimension', 'activity', 'periodicity', 'customDays', 'dailyTarget', 'guideQuestion', 'guideExample', 'updatedAt']) ||
+            // Action: Pause or reactivate habit
+            incoming().diff(existing()).affectedKeys().hasOnly(['paused', 'updatedAt']) ||
+            // Action: Reorder habit
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(habitId) && parentUserExists(userId);
+      }
+
+      // 1c. Daily Habit Logs & Complex Habit History
+      match /habitLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(logId) &&
+          isValidHabitLog(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(logId) &&
+          isValidHabitLog(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId) && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['count', 'note', 'activity', 'topic', 'paradigmKind', 'beforeBelief', 'nowBelief', 'story', 'situation', 'circleType', 'circleAction', 'depositType', 'depositPerson', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(logId) && parentUserExists(userId);
+      }
+
+      // 1d. Assistant Chat Messages (auto-pruned every 24h)
+      match /chatMessages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(messageId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          parentUserExists(userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          parentUserExists(userId) && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['cardConfirmed'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(messageId) && parentUserExists(userId);
+      }
+    }
+
+    // 2. Community Habits (Public or Anonymous sharing, no PII)
+    match /communityHabits/{communityHabitId} {
+      allow get: if isVerifiedUser() && isValidId(communityHabitId) && existing().visibility == 'public';
+      allow list: if isVerifiedUser() && resource.data.visibility == 'public';
+
+      allow create: if isVerifiedUser() &&
+        isValidId(communityHabitId) &&
+        isValidCommunityHabit(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().adoptionsCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(communityHabitId) &&
+        isValidCommunityHabit(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          // Action: Author edits their shared habit
+          (existing().authorId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'dimension', 'activity', 'recommendedFrequency', 'periodicity', 'dailyTarget', 'successStory', 'isAnonymous', 'authorDisplayName', 'updatedAt'])) ||
+          // Action: Any verified user adopts habit (+1 counter only)
+          (incoming().diff(existing()).affectedKeys().hasOnly(['adoptionsCount', 'updatedAt']) &&
+            incoming().adoptionsCount == existing().adoptionsCount + 1)
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(communityHabitId) && (isAdmin() || existing().authorId == request.auth.uid);
+    }
+
+    // 3. Manual Payment Receipts (Premium upgrade review)
+    match /paymentReceipts/{receiptId} {
+      allow get: if isVerifiedUser() && isValidId(receiptId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isVerifiedUser() && (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(receiptId) &&
+        isValidPaymentReceipt(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(receiptId) &&
+        isValidPaymentReceipt(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().userEmail == existing().userEmail &&
+        incoming().userName == existing().userName &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'generatedAccessCode', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(receiptId);
+    }
+
+    // 4. Admins Registry
+    match /admins/{adminUid} {
+      allow get: if isVerifiedUser() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list, write: if false;
+    }
+  }
+}
