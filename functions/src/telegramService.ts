@@ -774,6 +774,11 @@ export async function processTelegramUpdate(update: Record<string, unknown>): Pr
         const aiRes = await runAssistantInteraction(effectiveUserPrompt, ctx, mediaInput);
 
         // Apply actions to local snapshot & write directly to Firestore
+        const safeUid = (uid || '').trim();
+        if (!safeUid) {
+            console.error('Cannot write to Firestore: empty uid for chatId', chatId);
+        }
+
         for (const t of aiRes.tasksToAdd || []) {
             const newTask = {
                 id: crypto.randomUUID(),
@@ -786,7 +791,9 @@ export async function processTelegramUpdate(update: Record<string, unknown>): Pr
                 createdAt: Date.now(),
             };
             snapshot.tasks.unshift(newTask);
-            await db.collection('users').doc(uid).collection('tasks').doc(newTask.id).set(newTask);
+            if (safeUid) {
+                await db.collection('users').doc(safeUid).collection('tasks').doc(newTask.id).set(newTask);
+            }
         }
 
         for (const titleMatch of aiRes.tasksToComplete || []) {
@@ -795,10 +802,12 @@ export async function processTelegramUpdate(update: Record<string, unknown>): Pr
             );
             if (found) {
                 found.completed = true;
-                await db.collection('users').doc(uid).collection('tasks').doc(found.id).update({
-                    completed: true,
-                    updatedAt: Date.now(),
-                });
+                if (safeUid) {
+                    await db.collection('users').doc(safeUid).collection('tasks').doc(found.id).update({
+                        completed: true,
+                        updatedAt: Date.now(),
+                    });
+                }
             }
         }
 
@@ -808,10 +817,12 @@ export async function processTelegramUpdate(update: Record<string, unknown>): Pr
             );
             if (found) {
                 found.quadrant = mv.quadrant;
-                await db.collection('users').doc(uid).collection('tasks').doc(found.id).update({
-                    quadrant: mv.quadrant,
-                    updatedAt: Date.now(),
-                });
+                if (safeUid) {
+                    await db.collection('users').doc(safeUid).collection('tasks').doc(found.id).update({
+                        quadrant: mv.quadrant,
+                        updatedAt: Date.now(),
+                    });
+                }
             }
         }
 
@@ -820,23 +831,27 @@ export async function processTelegramUpdate(update: Record<string, unknown>): Pr
             if (h) {
                 const inc = log.count || 1;
                 h.todayCount += inc;
-                await db.collection('users').doc(uid).collection('habits').doc(h.id).update({
-                    todayCount: FieldValue.increment(inc),
-                    updatedAt: Date.now(),
-                });
+                if (safeUid) {
+                    await db.collection('users').doc(safeUid).collection('habits').doc(h.id).update({
+                        todayCount: FieldValue.increment(inc),
+                        updatedAt: Date.now(),
+                    });
+                }
             }
         }
 
         for (const hNew of aiRes.habitsToCreate || []) {
             const newHabitId = crypto.randomUUID();
-            await db.collection('users').doc(uid).collection('habits').doc(newHabitId).set({
-                ...hNew,
-                id: newHabitId,
-                todayCount: 0,
-                paused: false,
-                source: 'telegram',
-                createdAt: Date.now(),
-            });
+            if (safeUid) {
+                await db.collection('users').doc(safeUid).collection('habits').doc(newHabitId).set({
+                    ...hNew,
+                    id: newHabitId,
+                    todayCount: 0,
+                    paused: false,
+                    source: 'telegram',
+                    createdAt: Date.now(),
+                });
+            }
         }
 
         // Store in 24h Telegram chat history & mirror to web chat
