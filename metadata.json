@@ -1,0 +1,6 @@
+{
+  "name": "Mi día efectivo",
+  "description": "Aplicación web unificada con Matriz de Eisenhower asistida por Gemini, rastreador de hábitos, comunidad, sincronización con Microsoft To Do y bot permanente de Telegram.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

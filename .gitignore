@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Logs
 logs
 *.log
@@ -67,3 +68,13 @@ node_modules/
 
 # dataconnect generated files
 .dataconnect
+=======
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+>>>>>>> 19d32221e6c434300b06a5118a0c2c9a74801c0f
