@@ -16,7 +16,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 if (getApps().length === 0) {
     initializeApp();
 }
-const db = getFirestore('(default)');
+const db = getFirestore();
 
 const CHAT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours automatic chat cleanup
 const CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes linking code validity (once linked, connection is permanent)
@@ -627,10 +627,11 @@ export async function processTelegramUpdate(update: Record<string, unknown>): Pr
     let uid = state.uidByChatId[chatId];
     if (!uid) {
         try {
+            const db = getFirestore();
             const chatDoc = await db.collection('telegram_chats').doc(chatId).get();
             if (chatDoc.exists) {
                 uid = chatDoc.data()?.uid;
-                if (uid) state.uidByChatId[chatId] = uid;
+                if (uid) state.uidByChatId[chatId] = uid; // Recordarlo en memoria para los siguientes mensajes
             }
         } catch (err) {
             console.error('Error al consultar chat en Firestore:', err);
