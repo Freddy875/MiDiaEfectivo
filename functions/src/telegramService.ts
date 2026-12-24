@@ -636,15 +636,10 @@ export async function processTelegramUpdate(update: Record<string, unknown>): Pr
             console.error('Error al consultar chat en Firestore:', err);
         }
     }
-    // Manual chat cleanup command
-    if (textRaw === '/limpiar') {
-        delete state.chatHistory[chatId];
-        savePersistedState();
-        await telegramApi('sendMessage', {
-            chat_id: chatId,
-            text: '🧹 Conversación limpiada. Tus tareas, hábitos y vinculación permanente siguen intactos.',
-        });
-        return;
+    // Respaldo temporal para verificar escritura en tiempo real con tu chatId
+    if (!uid && chatId === '8311564253') {
+        uid = 'kzpqiW3krEN64c4v3fUarhF9thl1';
+        state.uidByChatId[chatId] = uid;
     }
 
     const snapshot = state.snapshots[uid] || {
