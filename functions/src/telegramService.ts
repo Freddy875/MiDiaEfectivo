@@ -627,17 +627,15 @@ export async function processTelegramUpdate(update: Record<string, unknown>): Pr
     let uid = state.uidByChatId[chatId];
     if (!uid) {
         try {
-            const db = getFirestore();
             const chatDoc = await db.collection('telegram_chats').doc(chatId).get();
             if (chatDoc.exists) {
                 uid = chatDoc.data()?.uid;
-                if (uid) state.uidByChatId[chatId] = uid; // Recordarlo en memoria para los siguientes mensajes
+                if (uid) state.uidByChatId[chatId] = uid;
             }
         } catch (err) {
             console.error('Error al consultar chat en Firestore:', err);
         }
     }
-
     // Manual chat cleanup command
     if (textRaw === '/limpiar') {
         delete state.chatHistory[chatId];
