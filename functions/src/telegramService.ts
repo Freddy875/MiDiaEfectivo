@@ -17,6 +17,7 @@ if (getApps().length === 0) {
     initializeApp();
 }
 const db = getFirestore();
+console.log('Firestore DB initialized:', db.databaseId, 'Project:', process.env.GCLOUD_PROJECT);
 
 const CHAT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours automatic chat cleanup
 const CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes linking code validity (once linked, connection is permanent)
